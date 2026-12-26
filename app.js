@@ -435,6 +435,20 @@ document.body.classList.toggle("show-zh", settings.showZh);
 $("#showZh").onchange = e => { settings.showZh = e.target.checked; document.body.classList.toggle("show-zh", settings.showZh); save(); };
 $("#voice").onchange = e => { settings.voice = e.target.value; save(); };
 $("#calBtn").onclick = () => $("#calPanel").classList.toggle("open");
+/* Microphone picker: lists the inputs, labels appear once permission is granted. */
+async function fillMics() {
+  const sel = $("#mic");
+  const mics = await Mic.inputs();
+  sel.innerHTML = `<option value="">System default</option>` + mics.map((d, i) =>
+    `<option value="${d.deviceId}">${d.label || `Microphone ${i + 1}`}</option>`).join("");
+  sel.value = mics.some(d => d.deviceId === Mic.deviceId) ? Mic.deviceId : "";
+  sel.hidden = mics.length < 2 && !Mic.deviceId;
+  sel.parentElement.hidden = sel.hidden;
+}
+$("#mic").onchange = e => Mic.setDevice(e.target.value);
+document.addEventListener("mic-ready", fillMics);
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener("devicechange", fillMics);
+fillMics();
 document.querySelectorAll("#roleSeg button").forEach(b => (b.onclick = () => { stopDialog(); settings.role = b.dataset.role; save(); renderLines(); }));
 $("#runDialog").onclick = runDialog;
 /* After a sync brings in progress from another device, refresh what's on screen (unless mid-dialogue). */

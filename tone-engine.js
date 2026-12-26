@@ -54,6 +54,20 @@ function syllableChars(zh, parsed) {
 const Mic = {
   ctx: null,
   stream: null,
+  /* Chosen input device (empty = system default). Kept per device in localStorage. */
+  deviceId: (() => { try { return localStorage.getItem("ptt-mic") || ""; } catch (e) { return ""; } })(),
+  /* Lists the microphones. Labels appear once microphone permission has been granted. */
+  async inputs() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+    return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
+  },
+  /* Switches microphone: the open stream is released so the next recording uses the new one. */
+  setDevice(id) {
+    this.deviceId = id || "";
+    try { id ? localStorage.setItem("ptt-mic", id) : localStorage.removeItem("ptt-mic"); } catch (e) {}
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.stream = null;
+  },
   /* Call straight from a tap: iOS only lets the audio engine start inside the tap itself,
      so it is created/resumed before anything is awaited. */
   async init() {
@@ -61,10 +75,18 @@ const Mic = {
       throw new Error("Microphone not available — open the app in Safari or Chrome.");
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const resuming = this.ctx.state !== "running" ? this.ctx.resume().catch(() => {}) : null;
-    if (!this.stream)
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
-      });
+    if (!this.stream) {
+      const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: this.deviceId ? Object.assign({ deviceId: { exact: this.deviceId } }, base) : base });
+      } catch (e) {
+        // the chosen microphone is gone (unplugged, renamed): fall back to the system default
+        if (!this.deviceId || e.name === "NotAllowedError") throw e;
+        this.setDevice("");
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: base });
+      }
+      document.dispatchEvent(new Event("mic-ready"));
+    }
     if (resuming) await resuming;
     if (this.ctx.state !== "running") await this.ctx.resume().catch(() => {});
   },
