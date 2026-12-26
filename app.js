@@ -374,7 +374,14 @@ function setupCalibration() {
     activeRec = null;
     btn.classList.remove("on"); btn.textContent = "Record"; card.el.classList.remove("recording");
     const cal = calibrate(samples, sr);
-    if (!cal) { box.innerHTML = `<p class="err">Not enough voice heard — try again a bit louder.</p>`; return; }
+    if (!cal) {
+      /* Diagnostic: how much voice the pitch tracker found, so a failed calibration can be explained. */
+      const frames = cleanFrames(yinTrack(samples, sr)), voiced = frames.filter(f => f.voiced).length;
+      let peak = 0;
+      for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+      box.innerHTML = `<p class="err">Not enough voice heard — try again a bit louder.</p><p class="note">Diagnostic: voiced frames ${voiced} of ${frames.length} (need 20), peak level ${peak.toFixed(3)}.</p>`;
+      return;
+    }
     state.cal = Object.assign(cal, { t: Date.now() });
     save();
     status();
