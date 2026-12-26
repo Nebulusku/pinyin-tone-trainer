@@ -27,11 +27,12 @@ const Sync = (() => {
   }
   const headers = extra => Object.assign({ apikey: cfg().anonKey, "Content-Type": "application/json" }, extra);
 
-  /* GitHub sign-in (iPhone app only). The native sheet returns Supabase's tokens in the callback URL. */
-  const REDIRECT = "ch.easychinese.app://login-callback";
+  /* GitHub sign-in (iPhone and Mac apps). The native sheet or the Mac sign-in window returns Supabase's tokens in the callback URL. */
+  const desktop = () => !!(window.desktopAuth && window.desktopAuth.githubSignIn);
+  const REDIRECT = () => (desktop() ? "easychinese://login-callback" : "ch.easychinese.app://login-callback");
   async function signInWithGitHub() {
-    const url = `${cfg().url}/auth/v1/authorize?provider=github&redirect_to=${encodeURIComponent(REDIRECT)}`;
-    const back = await nativeCall("GitHubSignIn", "signIn", { url });
+    const url = `${cfg().url}/auth/v1/authorize?provider=github&redirect_to=${encodeURIComponent(REDIRECT())}`;
+    const back = desktop() ? await window.desktopAuth.githubSignIn(url) : await nativeCall("GitHubSignIn", "signIn", { url });
     const hash = new URLSearchParams(String(back.url).split("#")[1] || "");
     if (hash.get("error_description")) throw new Error(hash.get("error_description"));
     const access = hash.get("access_token");
@@ -109,5 +110,5 @@ const Sync = (() => {
     document.addEventListener("visibilitychange", () => (document.hidden ? run() : schedule()));
   }
 
-  return { enabled: () => !!cfg(), signedIn: () => !!session, signIn, signOut, start, schedule, restore, signInWithGitHub, githubAvailable: native };
+  return { enabled: () => !!cfg(), signedIn: () => !!session, signIn, signOut, start, schedule, restore, signInWithGitHub, githubAvailable: () => native() || desktop() };
 })();

@@ -1,7 +1,9 @@
 /* Mac shell: serves the bundled web app from app://easychinese/ so storage, login and sync behave as on the website. */
-const { app, BrowserWindow, Menu, net, protocol, session, systemPreferences } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, net, protocol, session, systemPreferences } = require("electron");
 const path = require("path");
 const { pathToFileURL } = require("url");
+
+const CALLBACK = "easychinese://login-callback";
 
 const ORIGIN = "app://easychinese";
 const WEB = path.join(__dirname, "web");
@@ -30,11 +32,42 @@ function setupPermissions() {
   });
 }
 
+/* GitHub sign-in: opens Supabase's GitHub login in its own window (no shared cookies) and
+   returns the callback URL, which carries the session tokens in its #fragment. */
+function githubSignIn(event, rawUrl) {
+  const target = new URL(rawUrl);
+  if (target.protocol !== "https:" || !target.hostname.endsWith(".supabase.co") || target.pathname !== "/auth/v1/authorize") {
+    throw new Error("unexpected sign-in address");
+  }
+  return new Promise((resolve, reject) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const win = new BrowserWindow({
+      parent, modal: true, width: 480, height: 720, title: "Sign in with GitHub",
+      webPreferences: { partition: "github-login", contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    let done = false;
+    const finish = (url, err) => {
+      if (done) return;
+      done = true;
+      if (!win.isDestroyed()) win.close();
+      err ? reject(err) : resolve({ url });
+    };
+    const catchCallback = (e, url) => {
+      if (String(url).startsWith(CALLBACK)) { e.preventDefault(); finish(url); }
+    };
+    win.webContents.on("will-redirect", catchCallback);
+    win.webContents.on("will-navigate", catchCallback);
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.on("closed", () => finish(null, new Error("cancelled")));
+    win.loadURL(target.toString());
+  });
+}
+
 function openWindow() {
   const win = new BrowserWindow({
     width: 960, height: 860, minWidth: 380, minHeight: 500,
     title: "Easy Chinese", backgroundColor: "#fffdf6",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(ORIGIN + "/")) e.preventDefault(); });
@@ -43,6 +76,7 @@ function openWindow() {
 
 app.whenReady().then(() => {
   protocol.handle("app", serve);
+  ipcMain.handle("github-sign-in", githubSignIn);
   setupPermissions();
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" },
