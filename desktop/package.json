@@ -34,10 +34,12 @@
       "category": "public.app-category.education",
       "icon": "../icons/icon-512.png",
       "identity": "-",
-      "hardenedRuntime": false,
+      "hardenedRuntime": true,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Easy Chinese listens to you speak so it can check your tones."
-      }
+      },
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
     }
   },
   "devDependencies": {
