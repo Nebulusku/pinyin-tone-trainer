@@ -1,0 +1,17 @@
+{
+  "name": "easy-chinese-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Easy Chinese for iPhone",
+  "scripts": {
+    "bundle": "node ../tools/bundle-web.js www ../desktop/node_modules",
+    "sync": "npm run bundle && cap sync ios && node register-local-plugins.js"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

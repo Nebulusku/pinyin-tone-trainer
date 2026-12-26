@@ -1,0 +1,49 @@
+{
+  "name": "easy-chinese",
+  "productName": "Easy Chinese",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Easy Chinese for macOS",
+  "main": "main.js",
+  "scripts": {
+    "bundle": "node ../tools/bundle-web.js web node_modules",
+    "start": "npm run bundle && electron .",
+    "build": "npm run bundle && electron-builder --mac --publish never"
+  },
+  "build": {
+    "appId": "ch.easychinese.app",
+    "productName": "Easy Chinese",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*"
+    ],
+    "electronLanguages": [
+      "en"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": "arm64"
+        }
+      ],
+      "category": "public.app-category.education",
+      "icon": "../icons/icon-512.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Easy Chinese listens to you speak so it can check your tones."
+      }
+    }
+  },
+  "devDependencies": {
+    "@fontsource/noto-serif-sc": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

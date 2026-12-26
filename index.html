@@ -97,7 +97,7 @@ body.show-zh .zh { display: block; }
 #lock[hidden] { display: none; }
 #lock form { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; }
 #lock h2 { margin: 0 0 4px; font-size: 1.2rem; }
-#lock input[type=text], #lock input[type=password] { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+#lock input[type=text], #lock input[type=email], #lock input[type=password] { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 #lock input[hidden] { display: none; }
 #lock .row { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
 #lock .linkish { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: .8rem; padding: 0; align-self: center; }
@@ -229,6 +229,7 @@ body.show-zh .zh { display: flex; }
     <label class="row"><input type="checkbox" id="lockShow"> Show password</label>
     <label class="row"><input type="checkbox" id="lockRemember" checked> Stay signed in for 30 days</label>
     <button class="primary" id="lockBtn" type="submit">Sign in</button>
+    <button type="button" id="lockGithub" hidden>Continue with GitHub</button>
     <p class="note" id="lockMsg" role="alert"></p>
   </form>
 </div>

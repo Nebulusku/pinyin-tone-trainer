@@ -53,6 +53,20 @@ const Auth = (() => {
     else unlockLocal($("#lockRemember").checked);
   }
 
+  async function githubLogin() {
+    const msg = $("#lockMsg"), btn = $("#lockGithub");
+    msg.textContent = "";
+    btn.disabled = true;
+    try {
+      await Sync.signInWithGitHub();
+      $("#lock").hidden = true;
+      Sync.start();
+    } catch (err) {
+      if (err.message !== "cancelled") msg.textContent = `GitHub sign-in failed (${err.message}).`;
+    }
+    btn.disabled = false;
+  }
+
   function signOut() {
     if (Sync.enabled()) return Sync.signOut();
     set(REMEMBER, null);
@@ -68,6 +82,10 @@ const Auth = (() => {
       $("#lockUser").type = "email";
       $("#lockUser").placeholder = "Email";
       $("#lockRemember").parentElement.hidden = true; // cloud sessions renew themselves
+      if (Sync.githubAvailable()) {
+        $("#lockGithub").hidden = false;
+        $("#lockGithub").onclick = githubLogin;
+      }
       if (Sync.signedIn()) { $("#lock").hidden = true; Sync.start(); }
       return;
     }
@@ -85,4 +103,4 @@ const Auth = (() => {
 
   return { init };
 })();
-Auth.init();
+Sync.restore().then(() => Auth.init());

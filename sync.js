@@ -8,11 +8,41 @@ const Sync = (() => {
   try { session = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 
   const setStatus = t => { const el = document.getElementById("syncStatus"); if (el) el.textContent = t; };
+  /* In the iPhone app the session is also kept in the Keychain, which WebKit does not clear. Elsewhere it is only the page copy. */
+  const native = () => !!(window.Capacitor && Capacitor.isNativePlatform());
+  /* Calls one of the app's own native plugins (KeychainStore, GitHubSignIn) through the bridge. */
+  const nativeCall = (plugin, method, options) => Capacitor.nativePromise(plugin, method, options);
   function keep(s) {
     session = s;
     try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch (e) {}
+    if (native()) (s ? nativeCall("KeychainStore", "set", { key: KEY, value: JSON.stringify(s) }) : nativeCall("KeychainStore", "remove", { key: KEY })).catch(e => console.error("Keychain:", e));
+  }
+  /* Runs before the sign-in check: brings the session back from the Keychain if the page copy is gone. */
+  async function restore() {
+    if (session || !native()) return;
+    try {
+      const r = await nativeCall("KeychainStore", "get", { key: KEY });
+      if (r && r.value) { session = JSON.parse(r.value); try { localStorage.setItem(KEY, r.value); } catch (e) {} }
+    } catch (e) { console.error("Keychain restore failed:", e); }
   }
   const headers = extra => Object.assign({ apikey: cfg().anonKey, "Content-Type": "application/json" }, extra);
+
+  /* GitHub sign-in (iPhone and Mac apps). The native sheet or the Mac sign-in window returns Supabase's tokens in the callback URL. */
+  const desktop = () => !!(window.desktopAuth && window.desktopAuth.githubSignIn);
+  const REDIRECT = () => (desktop() ? "easychinese://login-callback" : "ch.easychinese.app://login-callback");
+  async function signInWithGitHub() {
+    const url = `${cfg().url}/auth/v1/authorize?provider=github&redirect_to=${encodeURIComponent(REDIRECT())}`;
+    const back = desktop() ? await window.desktopAuth.githubSignIn(url) : await nativeCall("GitHubSignIn", "signIn", { url });
+    const hash = new URLSearchParams(String(back.url).split("#")[1] || "");
+    if (hash.get("error_description")) throw new Error(hash.get("error_description"));
+    const access = hash.get("access_token");
+    if (!access) throw new Error("GitHub sign-in did not return a session");
+    const r = await fetch(`${cfg().url}/auth/v1/user`, { headers: headers({ Authorization: `Bearer ${access}` }) });
+    if (!r.ok) throw new Error("could not confirm the GitHub account");
+    const u = await r.json();
+    keep({ access_token: access, refresh_token: hash.get("refresh_token"), expires_at: Math.floor(Date.now() / 1000) + Number(hash.get("expires_in") || 3600), user: { id: u.id, email: u.email } });
+    return session;
+  }
 
   async function authCall(grant, body) {
     const r = await fetch(`${cfg().url}/auth/v1/token?grant_type=${grant}`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
@@ -80,5 +110,5 @@ const Sync = (() => {
     document.addEventListener("visibilitychange", () => (document.hidden ? run() : schedule()));
   }
 
-  return { enabled: () => !!cfg(), signedIn: () => !!session, signIn, signOut, start, schedule };
+  return { enabled: () => !!cfg(), signedIn: () => !!session, signIn, signOut, start, schedule, restore, signInWithGitHub, githubAvailable: () => native() || desktop() };
 })();
