@@ -1,0 +1,12 @@
+{
+  "appId": "ch.easychinese.app",
+  "appName": "Easy Chinese",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Easy Chinese",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+  }
+}
